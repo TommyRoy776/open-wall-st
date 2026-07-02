@@ -1,21 +1,38 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import type { StockData } from '@/types/stock';
 import { calcSnowflakeScore, fmtPrice, fmtLargeNumber, fmtPercent, scoreColor } from '@/lib/utils';
+import {
+  ValuationSection,
+  FutureGrowthSection,
+  PastPerformanceSection,
+  FinancialHealthSection,
+  DividendSection,
+  ManagementSection,
+  OwnershipSection,
+  OtherInfoSection,
+} from '@/components/StockSections';
 
 const SnowflakeChart = dynamic(() => import('@/components/SnowflakeChart'), { ssr: false });
 const PriceChart = dynamic(() => import('@/components/PriceChart'), { ssr: false });
-const FinancialMetrics = dynamic(() => import('@/components/FinancialMetrics'), { ssr: false });
-const AnalystSection = dynamic(() => import('@/components/AnalystSection'), { ssr: false });
-const EarningsChart = dynamic(() => import('@/components/EarningsChart'), { ssr: false });
-
-type Tab = 'overview' | 'financials' | 'analysts' | 'earnings';
 
 function SkeletonBlock({ w = '100%', h = 20 }: { w?: string | number; h?: number }) {
   return <div className="skeleton" style={{ width: w, height: h }} />;
 }
+
+const SECTIONS: { id: string; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'valuation', label: 'Valuation' },
+  { id: 'future-growth', label: 'Future Growth' },
+  { id: 'past-performance', label: 'Past Performance' },
+  { id: 'financial-health', label: 'Financial Health' },
+  { id: 'dividend', label: 'Dividend' },
+  { id: 'management', label: 'Management' },
+  { id: 'ownership', label: 'Ownership' },
+  { id: 'other-information', label: 'Other Information' },
+];
 
 export default function StockPage() {
   const { ticker } = useParams<{ ticker: string }>();
@@ -23,7 +40,8 @@ export default function StockPage() {
   const [data, setData] = useState<StockData | null>(null);
   const [fetchedTicker, setFetchedTicker] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<Tab>('overview');
+  const [activeSection, setActiveSection] = useState('overview');
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const loading = fetchedTicker !== ticker;
 
@@ -48,20 +66,36 @@ export default function StockPage() {
     return () => controller.abort();
   }, [ticker]);
 
+  useEffect(() => {
+    if (loading || !data) return;
+    const onScroll = () => {
+      const threshold = 140;
+      let current = SECTIONS[0].id;
+      for (const s of SECTIONS) {
+        const el = sectionRefs.current[s.id];
+        if (!el) continue;
+        if (el.getBoundingClientRect().top - threshold <= 0) current = s.id;
+      }
+      setActiveSection(current);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [loading, data]);
+
   const q = data?.quote;
   const profile = data?.summary?.summaryProfile;
   const scores = data ? calcSnowflakeScore(data) : null;
   const isUp = (q?.regularMarketChangePercent || 0) >= 0;
+  const divYield = data?.summary?.summaryDetail?.dividendYield;
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'financials', label: 'Financials' },
-    { id: 'analysts', label: 'Analysts' },
-    { id: 'earnings', label: 'Earnings' },
-  ];
+  const jumpTo = (id: string) => {
+    const el = sectionRefs.current[id];
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
+  };
 
   return (
-    <div style={{ minHeight: '100vh', maxWidth: 1100, margin: '0 auto', padding: '24px 20px' }}>
+    <div style={{ minHeight: '100vh', maxWidth: 1280, margin: '0 auto', padding: '24px 20px' }}>
       {/* Back + header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 28 }}>
         <button
@@ -158,7 +192,7 @@ export default function StockPage() {
                   <div>
                     <div style={{ color: 'var(--text-muted)', fontSize: 11, marginBottom: 2 }}>DIV YIELD</div>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>
-                      {q.dividendYield ? fmtPercent(q.dividendYield) : '—'}
+                      {divYield ? fmtPercent(divYield) : '—'}
                     </div>
                   </div>
                 </div>
@@ -183,155 +217,157 @@ export default function StockPage() {
         )}
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20 }}>
-        {tabs.map(t => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            style={{
-              padding: '8px 18px',
-              borderRadius: 8,
-              border: 'none',
-              cursor: 'pointer',
-              fontFamily: 'DM Sans',
-              fontSize: 14,
-              fontWeight: tab === t.id ? 600 : 400,
-              background: tab === t.id ? 'var(--accent-dim)' : 'transparent',
-              color: tab === t.id ? 'var(--accent)' : 'var(--text-muted)',
-              transition: 'all 0.15s',
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab content */}
+      {/* Section nav + content */}
       {!loading && data && (
-        <>
-          {tab === 'overview' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20, alignItems: 'start' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                {/* Price chart */}
-                <div className="card fade-in-up-delay-1" style={{ padding: '20px 24px' }}>
-                  <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 }}>
-                    Price History (1 Year)
-                  </h2>
-                  <PriceChart data={data} />
-                </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: 24, alignItems: 'start' }}>
+          {/* Sticky nav */}
+          <nav style={{ position: 'sticky', top: 20, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {SECTIONS.map(s => (
+              <button
+                key={s.id}
+                onClick={() => jumpTo(s.id)}
+                style={{
+                  textAlign: 'left',
+                  padding: '9px 14px',
+                  borderRadius: 8,
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'DM Sans',
+                  fontSize: 13.5,
+                  fontWeight: activeSection === s.id ? 600 : 400,
+                  background: activeSection === s.id ? 'var(--accent-dim)' : 'transparent',
+                  color: activeSection === s.id ? 'var(--accent)' : 'var(--text-muted)',
+                  borderLeft: activeSection === s.id ? '2px solid var(--accent)' : '2px solid transparent',
+                  transition: 'all 0.15s',
+                }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </nav>
 
-                {/* Company description */}
-                {profile?.longBusinessSummary && (
-                  <div className="card fade-in-up-delay-2" style={{ padding: '20px 24px' }}>
-                    <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>
-                      About
-                    </h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.7, display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                      {profile.longBusinessSummary}
-                    </p>
-                    <div style={{ display: 'flex', gap: 20, marginTop: 16, flexWrap: 'wrap' }}>
-                      {profile.employees && (
-                        <div>
-                          <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>EMPLOYEES</div>
-                          <div style={{ fontSize: 14, fontWeight: 600 }}>{profile.employees.toLocaleString()}</div>
-                        </div>
-                      )}
-                      {profile.website && (
-                        <div>
-                          <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>WEBSITE</div>
-                          <a href={profile.website} target="_blank" rel="noopener noreferrer"
-                            style={{ fontSize: 14, fontWeight: 600, color: 'var(--blue)', textDecoration: 'none' }}>
-                            {profile.website.replace('https://', '').replace('http://', '')}
-                          </a>
-                        </div>
-                      )}
+          {/* Sections */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+            <section
+              id="overview"
+              ref={el => { sectionRefs.current['overview'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Overview</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 24, alignItems: 'start' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+                  <div>
+                    <h3 style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>
+                      Price History (1 Year)
+                    </h3>
+                    <PriceChart data={data} />
+                  </div>
+
+                  {profile?.longBusinessSummary && (
+                    <div>
+                      <h3 style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
+                        About
+                      </h3>
+                      <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.7, display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {profile.longBusinessSummary}
+                      </p>
                     </div>
-                  </div>
-                )}
-
-                {/* Day stats */}
-                <div className="card fade-in-up-delay-3" style={{ padding: '20px 24px' }}>
-                  <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 }}>
-                    Today's Stats
-                  </h2>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
-                    {[
-                      { label: 'Open', value: fmtPrice(q?.regularMarketOpen, q?.currency) },
-                      { label: 'Day High', value: fmtPrice(q?.regularMarketDayHigh, q?.currency) },
-                      { label: 'Day Low', value: fmtPrice(q?.regularMarketDayLow, q?.currency) },
-                      { label: 'Volume', value: q?.regularMarketVolume ? (q.regularMarketVolume / 1e6).toFixed(2) + 'M' : '—' },
-                      { label: '52W High', value: fmtPrice(q?.fiftyTwoWeekHigh, q?.currency) },
-                      { label: '52W Low', value: fmtPrice(q?.fiftyTwoWeekLow, q?.currency) },
-                    ].map(item => (
-                      <div key={item.label}>
-                        <div style={{ color: 'var(--text-muted)', fontSize: 11, marginBottom: 4 }}>{item.label}</div>
-                        <div style={{ fontSize: 15, fontWeight: 600 }}>{item.value}</div>
-                      </div>
-                    ))}
-                  </div>
+                  )}
                 </div>
-              </div>
 
-              {/* Snowflake sidebar */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                 {scores && (
-                  <div className="card fade-in-up-delay-2" style={{ padding: '24px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                    <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 20 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    <h3 style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 14, alignSelf: 'flex-start' }}>
                       Snowflake Score
-                    </h2>
-                    <SnowflakeChart scores={scores} size={260} />
-                    <div style={{ marginTop: 16, fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
-                      Composite score based on value, growth, health, income & past performance
-                    </div>
+                    </h3>
+                    <SnowflakeChart scores={scores} size={220} />
                   </div>
                 )}
-
-                {/* Quick stats */}
-                <div className="card fade-in-up-delay-3" style={{ padding: '20px' }}>
-                  <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 14 }}>
-                    Key Metrics
-                  </h2>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {[
-                      { label: 'Revenue', value: fmtLargeNumber(data.summary?.financialData?.totalRevenue) },
-                      { label: 'Profit Margin', value: fmtPercent(data.summary?.financialData?.profitMargins) },
-                      { label: 'ROE', value: fmtPercent(data.summary?.financialData?.returnOnEquity) },
-                      { label: 'Rev Growth', value: fmtPercent(data.summary?.financialData?.revenueGrowth) },
-                      { label: 'Free Cash Flow', value: fmtLargeNumber(data.summary?.financialData?.freeCashflow) },
-                      { label: 'Debt/Equity', value: (data.summary?.financialData?.debtToEquity?.toFixed(1)) || '—' },
-                    ].map(item => (
-                      <div key={item.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>{item.label}</span>
-                        <span style={{ fontSize: 13, fontWeight: 600 }}>{item.value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
               </div>
-            </div>
-          )}
+            </section>
 
-          {tab === 'financials' && (
-            <div className="card fade-in-up" style={{ padding: '24px 28px' }}>
-              <FinancialMetrics data={data} />
-            </div>
-          )}
+            <section
+              id="valuation"
+              ref={el => { sectionRefs.current['valuation'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Valuation</h2>
+              <ValuationSection data={data} />
+            </section>
 
-          {tab === 'analysts' && (
-            <div className="card fade-in-up" style={{ padding: '24px 28px' }}>
-              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 20 }}>Analyst Recommendations</h2>
-              <AnalystSection data={data} />
-            </div>
-          )}
+            <section
+              id="future-growth"
+              ref={el => { sectionRefs.current['future-growth'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Future Growth</h2>
+              <FutureGrowthSection data={data} />
+            </section>
 
-          {tab === 'earnings' && (
-            <div className="card fade-in-up" style={{ padding: '24px 28px' }}>
-              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 20 }}>Quarterly EPS</h2>
-              <EarningsChart data={data} />
-            </div>
-          )}
-        </>
+            <section
+              id="past-performance"
+              ref={el => { sectionRefs.current['past-performance'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Past Performance</h2>
+              <PastPerformanceSection data={data} />
+            </section>
+
+            <section
+              id="financial-health"
+              ref={el => { sectionRefs.current['financial-health'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Financial Health</h2>
+              <FinancialHealthSection data={data} />
+            </section>
+
+            <section
+              id="dividend"
+              ref={el => { sectionRefs.current['dividend'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Dividend</h2>
+              <DividendSection data={data} />
+            </section>
+
+            <section
+              id="management"
+              ref={el => { sectionRefs.current['management'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Management</h2>
+              <ManagementSection data={data} />
+            </section>
+
+            <section
+              id="ownership"
+              ref={el => { sectionRefs.current['ownership'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Ownership</h2>
+              <OwnershipSection data={data} />
+            </section>
+
+            <section
+              id="other-information"
+              ref={el => { sectionRefs.current['other-information'] = el; }}
+              className="card fade-in-up"
+              style={{ padding: '24px 28px', scrollMarginTop: 20 }}
+            >
+              <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'Syne', marginBottom: 18 }}>Other Information</h2>
+              <OtherInfoSection data={data} />
+            </section>
+          </div>
+        </div>
       )}
 
       {/* Loading skeleton */}

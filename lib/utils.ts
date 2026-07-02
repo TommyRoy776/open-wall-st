@@ -85,7 +85,9 @@ export function calcSnowflakeScore(data: StockData): SnowflakeScore {
 
   // INCOME score (0–2): dividends, profit margins
   let incomeScore = 0.8;
-  const divYield = data.quote?.dividendYield;
+  // NB: quote.dividendYield is pre-multiplied by 100 by Yahoo (e.g. 0.37 = 0.37%),
+  // while summaryDetail.dividendYield is a plain fraction (e.g. 0.0037) — use the latter.
+  const divYield = data.summary?.summaryDetail?.dividendYield;
   const profitMargin = fd?.profitMargins;
   if (divYield != null) {
     if (divYield >= 0.04) incomeScore += 0.8;

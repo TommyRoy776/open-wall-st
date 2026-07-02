@@ -8,7 +8,7 @@ A full-featured stock analysis app built with **Next.js 15** and **yahoo-finance
 - ❄️ **Snowflake chart** — pentagon radar scoring Value, Growth, Health, Income & Past performance
 - 📈 **1-year price history** chart
 - 📊 **Earnings chart** — quarterly EPS actual vs estimate
-- 🏦 **Full financial metrics** — 24+ key ratios across Valuation, Growth, Health & Performance
+- 📑 **Simply Wall St-style report** — Valuation, Future Growth, Past Performance, Financial Health, Dividend, Management, Ownership & Other Information, each with a pass/fail checklist
 - 👩‍💼 **Analyst recommendations** — consensus, price targets & rating distribution
 - 🌙 **Dark theme** with polished UI
 
@@ -35,7 +35,7 @@ components/
   SnowflakeChart.tsx    # Pentagon radar chart
   PriceChart.tsx        # 1Y price history (Recharts)
   EarningsChart.tsx     # Quarterly EPS chart
-  FinancialMetrics.tsx  # Key metrics grid
+  StockSections.tsx     # Valuation / Growth / Performance / Health / Dividend / Management / Ownership / Other Info
   AnalystSection.tsx    # Analyst recommendations
 lib/
   utils.ts              # Snowflake scoring + formatting helpers

@@ -19,6 +19,10 @@ export interface StockData {
     currency?: string;
     exchangeTimezoneName?: string;
     quoteType?: string;
+    exchange?: string;
+    fullExchangeName?: string;
+    financialCurrency?: string;
+    firstTradeDateMilliseconds?: number;
   } | null;
   summary: {
     summaryProfile?: {
@@ -28,6 +32,112 @@ export interface StockData {
       country?: string;
       employees?: number;
       website?: string;
+    };
+    assetProfile?: {
+      longBusinessSummary?: string;
+      sector?: string;
+      industry?: string;
+      country?: string;
+      city?: string;
+      state?: string;
+      fullTimeEmployees?: number;
+      website?: string;
+      phone?: string;
+      companyOfficers?: Array<{
+        name: string;
+        title: string;
+        age?: number;
+        yearBorn?: number;
+        totalPay?: number;
+        exercisedValue?: number;
+        unexercisedValue?: number;
+      }>;
+    };
+    summaryDetail?: {
+      dividendRate?: number;
+      dividendYield?: number;
+      exDividendDate?: string;
+      payoutRatio?: number;
+      fiveYearAvgDividendYield?: number;
+      trailingAnnualDividendRate?: number;
+      trailingAnnualDividendYield?: number;
+      marketCap?: number;
+      priceToSalesTrailing12Months?: number;
+      fiftyDayAverage?: number;
+      twoHundredDayAverage?: number;
+      beta?: number;
+      volume?: number;
+      averageVolume?: number;
+      currency?: string;
+    };
+    calendarEvents?: {
+      exDividendDate?: string;
+      dividendDate?: string;
+      earnings?: {
+        earningsDate?: string[];
+        isEarningsDateEstimate?: boolean;
+        earningsAverage?: number;
+        earningsLow?: number;
+        earningsHigh?: number;
+        revenueAverage?: number;
+        revenueLow?: number;
+        revenueHigh?: number;
+      };
+    };
+    earningsTrend?: {
+      trend?: Array<{
+        period?: string;
+        endDate?: string | null;
+        growth?: number | null;
+        earningsEstimate?: {
+          avg?: number | null;
+          growth?: number | null;
+          numberOfAnalysts?: number | null;
+        };
+        revenueEstimate?: {
+          avg?: number | null;
+          growth?: number | null;
+          numberOfAnalysts?: number | null;
+        };
+      }>;
+    };
+    majorHoldersBreakdown?: {
+      insidersPercentHeld?: number;
+      institutionsPercentHeld?: number;
+      institutionsFloatPercentHeld?: number;
+      institutionsCount?: number;
+    };
+    institutionOwnership?: {
+      ownershipList?: Array<{
+        organization?: string;
+        pctHeld?: number;
+        position?: number;
+        value?: number;
+        pctChange?: number;
+        reportDate?: string;
+      }>;
+    };
+    insiderHolders?: {
+      holders?: Array<{
+        name?: string;
+        relation?: string;
+        transactionDescription?: string;
+        latestTransDate?: string;
+        positionDirect?: number;
+      }>;
+    };
+    netSharePurchaseActivity?: {
+      period?: string;
+      buyInfoCount?: number;
+      buyInfoShares?: number;
+      buyPercentInsiderShares?: number;
+      sellInfoCount?: number;
+      sellInfoShares?: number;
+      sellPercentInsiderShares?: number;
+      netInfoCount?: number;
+      netInfoShares?: number;
+      netPercentInsiderShares?: number;
+      totalInsiderShares?: number;
     };
     financialData?: {
       currentPrice?: number;
@@ -46,6 +156,7 @@ export interface StockData {
       returnOnEquity?: number;
       returnOnAssets?: number;
       freeCashflow?: number;
+      operatingCashflow?: number;
       currentRatio?: number;
       debtToEquity?: number;
       earningsGrowth?: number;
@@ -66,12 +177,12 @@ export interface StockData {
     };
     incomeStatementHistory?: {
       incomeStatementHistory?: Array<{
-        endDate?: { fmt?: string };
-        totalRevenue?: { raw?: number };
-        grossProfit?: { raw?: number };
-        netIncome?: { raw?: number };
-        operatingIncome?: { raw?: number };
-        ebit?: { raw?: number };
+        endDate?: string;
+        totalRevenue?: number;
+        grossProfit?: number;
+        netIncome?: number;
+        operatingIncome?: number;
+        ebit?: number;
       }>;
     };
     earnings?: {

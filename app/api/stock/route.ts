@@ -12,14 +12,22 @@ export async function GET(req: NextRequest) {
       yf.quoteSummary(ticker, {
         modules: [
           'summaryProfile',
+          'assetProfile',
+          'summaryDetail',
           'financialData',
           'defaultKeyStatistics',
           'incomeStatementHistory',
           'balanceSheetHistory',
           'cashflowStatementHistory',
           'earnings',
+          'earningsTrend',
+          'calendarEvents',
           'recommendationTrend',
           'upgradeDowngradeHistory',
+          'majorHoldersBreakdown',
+          'institutionOwnership',
+          'insiderHolders',
+          'netSharePurchaseActivity',
         ],
       }),
       yf.historical(ticker, {
